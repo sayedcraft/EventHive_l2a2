@@ -3,7 +3,7 @@ import config from "./config";
 import { connectDB } from "./config/db";
 
 const main = async () => {
-  connectDB();
+  await connectDB();
 };
 
 main();
