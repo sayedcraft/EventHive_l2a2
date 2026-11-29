@@ -1,6 +1,6 @@
 import app from "./app";
-import config from "./config";
 import { connectDB } from "./config/db";
+import config from "./config/env";
 
 const main = async () => {
   await connectDB();

@@ -5,6 +5,11 @@ dotenv.config({
   path: path.join(process.cwd(), ".env"),
 });
 
+
+if (!process.env.JWT_SECRET) {
+  throw new Error("Sectare is not define in env file");
+}
+
 const config = {
   port: process.env.PORT,
   database_url: process.env.DATABASE_URL,
