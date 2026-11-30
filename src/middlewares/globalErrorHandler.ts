@@ -17,6 +17,9 @@ const globalErrorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
     message = "Invalid JSON payload";
   } else if (err instanceof Error) {
     message = err.message || message;
+  } else if (err?.code === "22P02") {
+    statusCode = 400;
+    message = "Invalid ID format";
   }
 
   responseFormat(res, {
