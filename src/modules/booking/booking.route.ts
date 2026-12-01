@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { bookingController } from "./booking.controller";
-import authMiddleware from "../../middlewares/auth";
+import authMiddleware from "../../middlewares/auth.middleware";
 import { USER_ROLE } from "../../types";
 
 const router = Router();

@@ -4,9 +4,13 @@ import AppError from "../utils/AppError";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import config from "../config/env";
 
+interface IJwtUserPayload extends JwtPayload {
+  id: number;
+  role: Role;
+}
+
 const authMiddleware = (...allowedRoles: Role[]) => {
   return async (req: Request, res: Response, next: NextFunction) => {
-    //   console.log("from auth middleware: ", req.headers.authorization);
 
     const authHeader = req.headers.authorization;
 
@@ -18,17 +22,16 @@ const authMiddleware = (...allowedRoles: Role[]) => {
       ? authHeader.slice(7).trim()
       : authHeader.trim();
 
-    //   console.log(token);
 
     if (!token) {
       return next(new AppError(401, "Invalid authorization header"));
     }
 
     try {
-      const decode = jwt.verify(token, config.jwt_secret) as JwtPayload;
+      const decode = jwt.verify(token, config.jwt_secret) as IJwtUserPayload;
 
       if (!decode.id || !decode.role) {
-        return next(new AppError(401, "Invalid authorization header"));
+        return next(new AppError(401, "Invalid token payload"));
       }
 
       req.user = { id: decode.id, role: decode.role };
