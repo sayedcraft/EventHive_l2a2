@@ -7,15 +7,32 @@ const createEventIntoDB = async (payload: IEvent, organizerId: number) => {
     payload;
 
   if (
+    !title?.trim() ||
+    !description?.trim() ||
+    !category?.trim() ||
+    !date ||
+    !location?.trim()
+  ) {
+    throw new AppError(
+      400,
+      "title, description, category, date, and location are required",
+    );
+  }
+
+  if (Number.isNaN(new Date(date).getTime())) {
+    throw new AppError(400, "Invalid event date format");
+  }
+
+  if (
     typeof total_seats !== "number" ||
     !Number.isInteger(total_seats) ||
     total_seats <= 0
   ) {
-    throw new AppError(400, "Total seats must be a positive integer.");
+    throw new AppError(400, "total_seats must be a positive integer.");
   }
 
   if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
-    throw new AppError(400, "Price must be a non-negative number.");
+    throw new AppError(400, "price must be a non-negative number.");
   }
 
   const event = await pool.query(
@@ -49,12 +66,25 @@ const createEventIntoDB = async (payload: IEvent, organizerId: number) => {
   return event.rows[0];
 };
 
-const getAllEventsFromDB = async () => {
-  const events = await pool.query(`
+const getAllEventsFromDB = async (search?: string) => {
+  if (search) {
+    const events = await pool.query(
+      `
       SELECT * FROM events
+      WHERE title ILIKE $1 OR description ILIKE $1
+      ORDER BY created_at DESC
+    `,
+      [`%search%`],
+    );
+
+    return events.rows;
+  } else {
+    const events = await pool.query(`
+      SELECT * FROM events ORDER BY created_at DESC
     `);
 
-  return events.rows;
+    return events.rows;
+  }
 };
 
 const getSingleEventsFromDB = async (id: string) => {
@@ -107,11 +137,9 @@ const updateEventOnDB = async (
 
   const client = await pool.connect();
 
-  
   try {
     await client.query("BEGIN");
 
-  
     const existingEvent = await client.query(
       `
         SELECT * FROM events WHERE id = $1 FOR UPDATE
@@ -119,16 +147,16 @@ const updateEventOnDB = async (
       [id],
     );
 
-
     if (existingEvent.rowCount === 0) {
       throw new AppError(404, "Event not found");
     }
 
-
     if (existingEvent.rows[0].organizer_id !== organizerId) {
-      throw new AppError(403, "Forbidden: you can only update your own events");
+      throw new AppError(
+        403,
+        "Forbidden: you can only update your own events.",
+      );
     }
-
 
     const allowedFields = [
       "title",
@@ -147,7 +175,7 @@ const updateEventOnDB = async (
     for (const field of allowedFields) {
       const value = payload[field];
 
-  
+      if (value === undefined) continue;
 
       if (field === "total_seats") {
         if (
@@ -155,7 +183,7 @@ const updateEventOnDB = async (
           !Number.isInteger(value) ||
           value <= 0
         ) {
-          throw new AppError(400, "Total seats must be a positive integer.");
+          throw new AppError(400, "total_seats must be a positive integer.");
         }
 
         const soldResult = await client.query(
@@ -167,50 +195,41 @@ const updateEventOnDB = async (
           [id],
         );
 
-    if (value === undefined) continue;
         const sold: number = soldResult.rows[0].sold;
         const newAvailableSeats = value - sold;
 
-   
         if (newAvailableSeats < 0) {
           throw new AppError(
             400,
-            `Total seats cannot be less than confirmed tickets already sold (${sold})`,
+            `total_seats cannot be less than confirmed tickets already sold (${sold})`,
           );
         }
 
-      
         setClauses.push(`total_seats = $${paramIndex++}`);
         values.push(value);
 
-      
         setClauses.push(`available_seats = $${paramIndex++}`);
         values.push(newAvailableSeats);
 
-      
         continue;
       }
 
-     
       if (field === "price") {
         if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-          throw new AppError(400, "Price must be a non-negative number.");
+          throw new AppError(400, "price must be a non-negative number.");
         }
       }
 
-    
       setClauses.push(`${field} = $${paramIndex++}`);
       values.push(value);
     }
 
-    
     if (setClauses.length === 0) {
-      throw new AppError(400, "No valid fields provided to update.");
+      throw new AppError(400, "No valid fields provided to update");
     }
 
     setClauses.push(`updated_at = NOW()`);
     values.push(id);
-
 
     const updatedEvent = await client.query(
       `
@@ -232,9 +251,46 @@ const updateEventOnDB = async (
   }
 };
 
+const deleteEventFromDB = async (id: string, organizerId: number) => {
+  if (!/^\d+$/.test(id) || Number(id) <= 0) {
+    throw new AppError(400, "Invalid event id");
+  }
+
+  const existingEvent = await pool.query(
+    `SELECT id, organizer_id FROM events WHERE id = $1`,
+    [id],
+  );
+
+  if (existingEvent.rowCount === 0) {
+    throw new AppError(404, "Event not found");
+  }
+
+  if (existingEvent.rows[0].organizer_id !== organizerId) {
+    throw new AppError(403, "Forbidden: you can only delete your own events");
+  }
+
+  const confirmedBookings = await pool.query(
+    `
+        SELECT id FROM bookings
+        WHERE event_id = $1 AND status = 'confirmed'
+        LIMIT 1
+      `,
+    [id],
+  );
+
+  if ((confirmedBookings.rowCount ?? 0) > 0) {
+    throw new AppError(400, "Cannot delete event with confirmed bookings");
+  }
+
+  await pool.query(`DELETE FROM events WHERE id = $1`, [id]);
+
+  return null;
+};
+
 export const eventService = {
   createEventIntoDB,
   getAllEventsFromDB,
   getSingleEventsFromDB,
   updateEventOnDB,
+  deleteEventFromDB
 };

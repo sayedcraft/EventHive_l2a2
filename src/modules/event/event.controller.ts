@@ -27,7 +27,12 @@ const getAllEvents = async (
   next: NextFunction,
 ) => {
   try {
-    const result = await eventService.getAllEventsFromDB();
+    const search =
+      typeof req.query.search === "string"
+        ? req.query.search.trim()
+        : undefined;
+
+    const result = await eventService.getAllEventsFromDB(search);
 
     responseFormat(res, {
       statusCode: 200,
@@ -83,10 +88,33 @@ const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
     next(error);
   }
 };
+const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (!req.user?.id) {
+      throw new AppError(401, "Unauthorized");
+    }
+
+    const { id } = req.params;
+    const result = await eventService.deleteEventFromDB(
+      id as string,
+      req.user.id,
+    );
+
+    responseFormat(res, {
+      statusCode: 200,
+      success: true,
+      message: "Event deleted successfully",
+      data: result,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
 
 export const eventController = {
   createEvent,
   getAllEvents,
-  getSingleEvent,  
-  updateEvent 
+  getSingleEvent,
+  updateEvent,
+  deleteEvent
 };

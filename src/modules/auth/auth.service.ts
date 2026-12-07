@@ -1,16 +1,38 @@
 import bcrypt from "bcryptjs";
-import type { IUser } from "./auth.interface";
-import { pool } from "../../config/db";
 import jwt, { type SignOptions } from "jsonwebtoken";
+import { pool } from "../../config/db";
 import config from "../../config/env";
 import AppError from "../../utils/AppError";
 import { USER_ROLE } from "../../types";
+import type { IUser } from "./auth.interface";
+
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALLOWED_ROLES = new Set<string>(Object.values(USER_ROLE));
 
 const createUserIntoDB = async (payload: IUser) => {
-  const { name, email, password, role } = payload;
+  if (!payload || typeof payload !== "object") {
+    throw new AppError(400, "Request body is required");
+  }
+
+  const name = typeof payload.name === "string" ? payload.name.trim() : "";
+  const email =
+    typeof payload.email === "string" ? payload.email.trim().toLowerCase() : "";
+  const password = typeof payload.password === "string" ? payload.password : "";
+  const role = payload.role;
 
   if (!name || !email || !password) {
-return new AppError(400, "Name, email, and password are required");
+    throw new AppError(400, "Name, email, and password are required");
+  }
+
+  if (!EMAIL_REGEX.test(email)) {
+    throw new AppError(400, "Invalid email format");
+  }
+
+  if (
+    role !== undefined &&
+    (typeof role !== "string" || !ALLOWED_ROLES.has(role))
+  ) {
+    throw new AppError(400, "Role must be either 'attendee' or 'organizer'");
   }
 
   const existingUser = await pool.query(
@@ -22,26 +44,17 @@ return new AppError(400, "Name, email, and password are required");
     throw new AppError(409, "Email already registered");
   }
 
-  const allowed_roles = new Set<string>(Object.values(USER_ROLE));
-
-  if (
-    role !== undefined &&
-    (typeof role !== "string" || !allowed_roles.has(role))
-  ) {
-    throw new AppError(400, "Role must be either 'attendee' or 'organizer'");  }
-
   const hashedPass = await bcrypt.hash(password, 10);
 
   const user = await pool.query(
     `
-      INSERT INTO users(name, email, password, role) 
+      INSERT INTO users(name, email, password, role)
       VALUES ($1, $2, $3, COALESCE($4, 'attendee'))
-      RETURNING *
+      RETURNING id, name, email, role, created_at, updated_at
     `,
-    [name, email, hashedPass, role],
+    [name, email, hashedPass, role ?? null],
   );
 
-  delete user.rows[0].password;
   return user.rows[0];
 };
 
@@ -49,22 +62,29 @@ const loginUserIntoApp = async (payload: {
   email: string;
   password: string;
 }) => {
-  const { email, password } = payload;
+  const email =
+    typeof payload?.email === "string"
+      ? payload.email.trim().toLowerCase()
+      : "";
+  const password =
+    typeof payload?.password === "string" ? payload.password : "";
+
   if (!email || !password) {
     throw new AppError(400, "Email and password are required");
   }
 
+  if (!EMAIL_REGEX.test(email)) {
+    throw new AppError(400, "Invalid email format");
+  }
+
   const user = await pool.query(
-    `
-      SELECT * FROM users WHERE email = $1
-    `,
+    `SELECT id, name, email, password, role FROM users WHERE email = $1`,
     [email],
   );
 
   if (user.rowCount === 0) {
     throw new AppError(401, "Invalid email or password");
   }
-
 
   const matchPass = await bcrypt.compare(password, user.rows[0].password);
 
@@ -84,10 +104,8 @@ const loginUserIntoApp = async (payload: {
     >,
   });
 
-  delete user.rows[0].password;
-  delete user.rows[0].created_at;
-  delete user.rows[0].updated_at;
-  return { token: accessToken, user: user.rows[0] };
+  const { password: _password, ...safeUser } = user.rows[0];
+  return { token: accessToken, user: safeUser };
 };
 
 export const authService = {
