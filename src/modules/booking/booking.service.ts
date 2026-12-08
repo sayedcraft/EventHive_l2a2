@@ -15,7 +15,7 @@ const addBookingToDB = async (
     !Number.isInteger(event_id) ||
     event_id <= 0
   ) {
-    throw new AppError(400, "Event id must be a positive integer.");
+    throw new AppError(400, "Event id must be a positive integer");
   }
 
   if (
@@ -23,7 +23,7 @@ const addBookingToDB = async (
     !Number.isInteger(tickets_booked) ||
     tickets_booked <= 0
   ) {
-    throw new AppError(400, "Tickets booked must be a positive integer.");
+    throw new AppError(400, "Tickets booked must be a positive integer");
   }
 
   const client = await pool.connect();
@@ -31,7 +31,7 @@ const addBookingToDB = async (
   try {
     await client.query("BEGIN");
 
-    const event = await pool.query(
+    const event = await client.query(
       `
             SELECT price, organizer_id, date, available_seats 
             FROM events 
@@ -42,14 +42,14 @@ const addBookingToDB = async (
     );
 
     if (event.rowCount === 0) {
-      throw new AppError(404, "Event not found.");
+      throw new AppError(404, "Event not found");
     }
 
     if (event.rows[0].organizer_id === userId) {
       throw new AppError(403, "Organizers cannot book their own events.");
     }
 
-    if (event.rows[0].date < Date.now()) {
+    if (new Date(event.rows[0].date).getTime() <= Date.now()) {
       throw new AppError(400, "Event date has already passed.");
     }
 
@@ -57,7 +57,7 @@ const addBookingToDB = async (
       throw new AppError(400, "Sold Out / Insufficient seats.");
     }
 
-    const total_price = event.rows[0].price * tickets_booked;
+    const total_price = Number(event.rows[0].price * tickets_booked).toFixed(2);
     const available_seats = event.rows[0].available_seats - tickets_booked;
 
     await client.query(
@@ -100,30 +100,25 @@ const addBookingToDB = async (
 const getBookingsFromDB = async (userId: number) => {
   const bookings = await pool.query(
     `
-            SELECT 
-                b.event_id,
-                json_build_object(
-                    e.id,
-                    e.title,
-                    e.date,
-                    e.location
-                ) AS event,
-                b.tickets_booked,
-                b.total_price,
-                b.status,
-                b.created_at
-            FROM bookings b
-            JOIN events e
-            ON b.event_id = e.id
-            WHERE attendee_id = $1
-        `,
+      SELECT
+        b.id,
+        json_build_object(
+          'id', e.id,
+          'title', e.title,
+          'date', e.date,
+          'location', e.location
+        ) AS event,
+        b.tickets_booked,
+        b.total_price,
+        b.status,
+        b.created_at
+      FROM bookings b
+      JOIN events e ON b.event_id = e.id
+      WHERE b.attendee_id = $1
+      ORDER BY b.created_at DESC
+    `,
     [userId],
   );
-
-  if (bookings.rowCount === 0) {
-    throw new AppError(404, "No bookings found.");
-  }
-
   return bookings.rows;
 };
 
@@ -161,7 +156,7 @@ const cancelBookingOnDB = async (userId: number, bookingId: string) => {
     const row = booking.rows[0];
 
     if (row.attendee_id !== userId) {
-      throw new AppError(403, "You are forbidden.");
+      throw new AppError(403, "You are forbidden");
     }
 
     if (row.status === "cancelled") {

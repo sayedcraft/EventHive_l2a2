@@ -6,16 +6,14 @@ import responseFormat from "../../utils/responseFormat";
 const addBooking = async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.user?.id) {
-      throw new AppError(401, "Unauthorized user.");
+      throw new AppError(401, "Unauthorized");
     }
-
-    const { id } = req.params;
     const result = await bookingService.addBookingToDB(req.body, req.user.id);
 
     responseFormat(res, {
       statusCode: 201,
       success: true,
-      message: "Ticket booked successfully.",
+      message: "Tickets booked successfully",
       data: result,
     });
   } catch (error) {
@@ -26,15 +24,15 @@ const addBooking = async (req: Request, res: Response, next: NextFunction) => {
 const getBookings = async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.user?.id) {
-      throw new AppError(401, "Unauthorized user.");
+      throw new AppError(401, "Unauthorized");
     }
 
     const result = await bookingService.getBookingsFromDB(req.user.id);
 
     responseFormat(res, {
-      statusCode: 201,
+      statusCode: 200,
       success: true,
-      message: "Bookings retrieved successfully.",
+      message: "Bookings retrieved successfully",
       data: result,
     });
   } catch (error) {
@@ -49,7 +47,7 @@ const cancelBooking = async (
 ) => {
   try {
     if (!req.user?.id) {
-      throw new AppError(401, "Unauthorized user.");
+      throw new AppError(401, "Unauthorized");
     }
     const { id } = req.params;
     const result = await bookingService.cancelBookingOnDB(
@@ -60,7 +58,7 @@ const cancelBooking = async (
     responseFormat(res, {
       statusCode: 200,
       success: true,
-      message: "Booking cancelled successfully.",
+      message: "Booking cancelled successfully",
       data: result,
     });
   } catch (error) {

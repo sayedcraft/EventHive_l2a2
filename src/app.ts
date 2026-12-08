@@ -17,7 +17,7 @@ app.use("/api/v1/events", eventRoute);
 app.use("/api/v1/bookings", bookingRoute);
 
 app.get("/", (req: Request, res: Response) => {
-  res.status(200).send("event hive");
+  res.status(200).send("EventHive is running live...");
 });
 
 app.use(globalErrorHandler);
