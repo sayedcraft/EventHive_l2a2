@@ -1,13 +1,27 @@
-import { Pool } from "pg";
+import { Pool, type PoolClient } from "pg";
 import config from "./env";
 
 export const pool = new Pool({
   connectionString: config.database_url,
+  max: 10,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 5_000,
+});
+
+pool.on("error", (error) => {
+  console.error("Unexpected PostgreSQL pool error:", error);
 });
 
 export const connectDB = async () => {
+  let client: PoolClient | undefined;
+  let transactionStarted = false;
+
   try {
-    await pool.query(
+    client = await pool.connect();
+    await client.query("BEGIN");
+    transactionStarted = true;
+
+    await client.query(
       `
       CREATE TABLE IF NOT EXISTS users(
           id SERIAL PRIMARY KEY,
@@ -22,7 +36,7 @@ export const connectDB = async () => {
         `,
     );
 
-     await pool.query(
+    await client.query(
       `
         CREATE TABLE IF NOT EXISTS events (
             id SERIAL PRIMARY KEY,
@@ -48,7 +62,7 @@ export const connectDB = async () => {
     `,
     );
 
-    await pool.query(
+    await client.query(
       `
         CREATE TABLE IF NOT EXISTS bookings (
             id SERIAL PRIMARY KEY,
@@ -68,9 +82,24 @@ export const connectDB = async () => {
     `,
     );
 
+    await client.query("COMMIT");
+    transactionStarted = false;
 
-    console.log("Database connected successfully");
   } catch (error) {
-    console.error("Database connection failed:", error);
+    console.error("Database initialization failed:", error);
+
+    if (client && transactionStarted) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackError) {
+        console.error("Database initialization rollback failed:", rollbackError);
+      }
+    }
+
+    throw error;
+  } finally {
+    client?.release();
   }
+
+  console.log("Database connected and initialized successfully");
 };

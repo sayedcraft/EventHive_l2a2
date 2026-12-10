@@ -5,20 +5,30 @@ dotenv.config({
   path: path.join(process.cwd(), ".env"),
 });
 
-if (!process.env.DATABASE_URL) {
-  throw new Error("DATABASE_URL is not defined in .env");
+const getRequiredEnv = (name: "DATABASE_URL" | "JWT_SECRET"): string => {
+  const value = process.env[name]?.trim();
+
+  if (!value) {
+    throw new Error(`${name} is required. Set it in the environment or .env file.`);
+  }
+
+  return value;
+};
+
+const portValue = process.env.PORT?.trim() || "4000";
+const portNumber = Number(portValue);
+
+if (!/^\d+$/.test(portValue) || portNumber > 65535) {
+  throw new Error("PORT must be an integer between 0 and 65535.");
 }
 
-
-if (!process.env.JWT_SECRET) {
-  throw new Error("Sectare is not define in env file");
-}
+const jwtExpiresIn = process.env.JWT_EXPIRES_IN?.trim() || "5d";
 
 const config = {
-  port: process.env.PORT || "4000",
-  database_url: process.env.DATABASE_URL,
-  jwt_secret: process.env.JWT_SECRET,
-  jwt_expires_in: process.env.JWT_EXPIRES_IN || "5d",
+  port: portValue,
+  database_url: getRequiredEnv("DATABASE_URL"),
+  jwt_secret: getRequiredEnv("JWT_SECRET"),
+  jwt_expires_in: jwtExpiresIn,
 };
 
 export default config;

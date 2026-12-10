@@ -3,11 +3,22 @@ import { eventService } from "./event.service";
 import responseFormat from "../../utils/responseFormat";
 import AppError from "../../utils/AppError";
 
+const getEventId = (req: Request): string => {
+  const { id } = req.params;
+
+  if (typeof id !== "string") {
+    throw new AppError(400, "Invalid event id");
+  }
+
+  return id;
+};
+
 const createEvent = async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.user?.id) {
       throw new AppError(401, "Unauthorized");
     }
+
     const result = await eventService.createEventIntoDB(req.body, req.user.id);
 
     responseFormat(res, {
@@ -51,8 +62,7 @@ const getSingleEvent = async (
   next: NextFunction,
 ) => {
   try {
-    const { id } = req.params;
-    const result = await eventService.getSingleEventsFromDB(id as string);
+    const result = await eventService.getSingleEventsFromDB(getEventId(req));
 
     responseFormat(res, {
       statusCode: 200,
@@ -71,10 +81,9 @@ const updateEvent = async (req: Request, res: Response, next: NextFunction) => {
       throw new AppError(401, "Unauthorized");
     }
 
-    const { id } = req.params;
     const result = await eventService.updateEventOnDB(
       req.body,
-      id as string,
+      getEventId(req),
       req.user.id,
     );
 
@@ -94,9 +103,8 @@ const deleteEvent = async (req: Request, res: Response, next: NextFunction) => {
       throw new AppError(401, "Unauthorized");
     }
 
-    const { id } = req.params;
     const result = await eventService.deleteEventFromDB(
-      id as string,
+      getEventId(req),
       req.user.id,
     );
 
@@ -116,5 +124,5 @@ export const eventController = {
   getAllEvents,
   getSingleEvent,
   updateEvent,
-  deleteEvent
+  deleteEvent,
 };

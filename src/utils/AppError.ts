@@ -4,9 +4,10 @@ class AppError extends Error {
 
   constructor(statusCode: number, message: string, isOperational = true) {
     super(message);
+    this.name = new.target.name;
     this.statusCode = statusCode;
     this.isOperational = isOperational;
-    Object.setPrototypeOf(this, AppError.prototype);
+    Object.setPrototypeOf(this, new.target.prototype);
   }
 }
 

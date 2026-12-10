@@ -3,11 +3,22 @@ import AppError from "../../utils/AppError";
 import { bookingService } from "./booking.service";
 import responseFormat from "../../utils/responseFormat";
 
+const getBookingId = (req: Request): string => {
+  const { id } = req.params;
+
+  if (typeof id !== "string") {
+    throw new AppError(400, "Invalid booking id.");
+  }
+
+  return id;
+};
+
 const addBooking = async (req: Request, res: Response, next: NextFunction) => {
   try {
     if (!req.user?.id) {
       throw new AppError(401, "Unauthorized");
     }
+
     const result = await bookingService.addBookingToDB(req.body, req.user.id);
 
     responseFormat(res, {
@@ -49,10 +60,10 @@ const cancelBooking = async (
     if (!req.user?.id) {
       throw new AppError(401, "Unauthorized");
     }
-    const { id } = req.params;
+
     const result = await bookingService.cancelBookingOnDB(
       req.user.id,
-      id as string,
+      getBookingId(req),
     );
 
     responseFormat(res, {

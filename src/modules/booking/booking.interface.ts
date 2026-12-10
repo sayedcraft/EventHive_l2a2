@@ -15,3 +15,19 @@ export interface IBooking {
   created_at: Date;
   updated_at: Date;
 }
+
+export interface IBookingEventSummary {
+  id: number;
+  title: string;
+  date: string;
+  location: string;
+}
+
+export interface IBookingWithEvent {
+  id: number;
+  event: IBookingEventSummary;
+  tickets_booked: number;
+  total_price: string;
+  status: BookingStatus;
+  created_at: Date;
+}

@@ -1,3 +1,4 @@
+import type { Role } from "./index";
 import "express";
 
 declare global {
